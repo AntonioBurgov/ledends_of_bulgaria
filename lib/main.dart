@@ -8,34 +8,38 @@ import 'models/score_history.dart';
 import 'services/notification_service.dart';
 
 Future<void> main() async {
-  try {
-    WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized();
 
-    // Заключваме екрана в Portrait режим
+  try {
+    // 1. Заключваме екрана
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
 
-    // Инициализираме Hive по-безопасно
+    // 2. Инициализираме Hive
     await Hive.initFlutter();
-    if (!Hive.isAdapterRegistered(0)) { // Проверка дали вече е регистриран
+    
+    // 3. Регистрираме адаптера
+    if (!Hive.isAdapterRegistered(0)) {
       Hive.registerAdapter(ScoreHistoryAdapter());
     }
     
-    await Hive.openBox<ScoreHistory>('scores');
-    await Hive.openBox('settings');
-    await Hive.openBox('progress');
+    // 4. Отваряме кутиите една по една с обработка на грешки
+    await _openHiveBox<ScoreHistory>('scores');
+    await _openHiveBox('settings');
+    await _openHiveBox('progress');
 
-    // Инициализираме push нотификации
+    // 5. Нотификации
     try {
       await NotificationService.instance.init();
     } catch (e) {
-      debugPrint('Грешка при нотификации: $e');
+      debugPrint('Notification Error: $e');
     }
 
   } catch (e) {
-    debugPrint('Критична грешка при стартиране: $e');
+    debugPrint('!!! CRITICAL INIT ERROR: $e');
+    // Тук може да добавите код за изтриване на повредена база данни, ако е необходимо
   }
 
   runApp(
@@ -43,4 +47,15 @@ Future<void> main() async {
       child: LegendiBulgariaApp(),
     ),
   );
+}
+
+/// Помощна функция за безопасно отваряне на Hive Box
+Future<void> _openHiveBox<T>(String name) async {
+  try {
+    await Hive.openBox<T>(name);
+  } catch (e) {
+    debugPrint('Error opening box $name: $e. Attempting to delete and reopen...');
+    await Hive.deleteBoxFromDisk(name);
+    await Hive.openBox<T>(name);
+  }
 }

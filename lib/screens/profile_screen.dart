@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/score_history.dart';
 import '../providers/game_providers.dart';
+import '../services/game_service.dart';
 import '../services/storage_service.dart';
 import '../utils/app_theme.dart';
 
@@ -327,6 +328,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     child: const Text('⚔️  Смени герой'),
                   ),
                   const SizedBox(height: 12),
+
+                  // ── Рестарт на играта ────────────────────────────────────
+                  OutlinedButton(
+                    onPressed: () => _confirmRestart(context, ref),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.red,
+                      side: const BorderSide(color: AppColors.red),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                    ),
+                    child: const Text('🔄  Рестарт на играта'),
+                  ),
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
@@ -379,6 +393,56 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold),
             child: const Text('Запази',
                 style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmRestart(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.darkCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Рестарт на играта',
+            style: TextStyle(color: AppColors.red, fontSize: 17)),
+        content: const Text(
+          'Всички точки, звезди и отключени нива ще бъдат изтрити.\nТова действие е необратимо!',
+          style: TextStyle(color: AppColors.textMuted, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Отказ',
+                style: TextStyle(color: AppColors.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await StorageService.instance.resetAllProgress();
+                GameService.instance.reset();
+                ref.invalidate(epochsProvider);
+                ref.invalidate(totalScoreProvider);
+                ref.invalidate(completedLevelsProvider);
+                ref.read(selectedHeroProvider.notifier).state = null;
+                await StorageService.instance.saveSelectedHero('');
+                if (context.mounted) context.go('/hero');
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Грешка: $e')),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Рестартирай',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
