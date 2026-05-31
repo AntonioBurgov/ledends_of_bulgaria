@@ -154,4 +154,18 @@ class StorageService {
   String? getProfilePhoto() {
     return getSetting('profile_photo') as String?;
   }
+
+  // ── Рестарт – изтрива целия прогрес (точки, звезди, отключени нива, daily)
+  Future<void> resetAllProgress() async {
+    try {
+      await Hive.box<ScoreHistory>(_scoresBox).clear();
+      final progress = Hive.box(_progressBox);
+      await progress.clear();
+      await progress.put('unlocked', ['thrace_1']);
+      await Hive.box(_settingsBox).delete('daily_date');
+      await Hive.box(_settingsBox).delete('daily_score');
+    } on HiveError catch (e) {
+      throw StorageException('Грешка при рестарт: $e');
+    }
+  }
 }
